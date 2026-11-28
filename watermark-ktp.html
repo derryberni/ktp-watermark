@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Watermark KTP</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+        }
+        
+        .container {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        
+        input, select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-top: 10px;
+        }
+        
+        button:hover {
+            background-color: #2980b9;
+        }
+        
+        #preview {
+            margin-top: 20px;
+            position: relative;
+            max-width: 100%;
+            display: none;
+        }
+        
+        #preview img {
+            max-width: 100%;
+            border-radius: 4px;
+        }
+        
+        #result {
+            margin-top: 20px;
+            text-align: center;
+        }
+        
+        #resultImage {
+            max-width: 100%;
+            border-radius: 4px;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+        }
+        
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .error {
+            color: #e74c3c;
+            font-size: 14px;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Aplikasi Watermark KTP</h1>
+    
+    <div class="container">
+        <div class="form-group">
+            <label for="ktpInput">Upload Gambar KTP:</label>
+            <input type="file" id="ktpInput" accept="image/*">
+            <div id="imageError" class="error"></div>
+        </div>
+        
+        <div class="form-group">
+            <label for="watermarkText">Teks Watermark:</label>
+            <input type="text" id="watermarkText" placeholder="Contoh: HANYA UNTUK PENDAFTARAN">
+        </div>
+        
+        <div class="form-group">
+            <label for="watermarkColor">Warna Watermark:</label>
+            <input type="color" id="watermarkColor" value="#ff0000">
+        </div>
+        
+        <div class="form-group">
+            <label for="watermarkOpacity">Transparansi Watermark (0-100%):</label>
+            <input type="range" id="watermarkOpacity" min="0" max="100" value="30">
+            <span id="opacityValue">30%</span>
+        </div>
+        
+        <div class="form-group">
+            <label for="watermarkSize">Ukuran Teks:</label>
+            <input type="range" id="watermarkSize" min="10" max="100" value="36">
+            <span id="sizeValue">36px</span>
+        </div>
+        
+        <div class="form-group">
+            <label for="watermarkAngle">Sudut Rotasi:</label>
+            <input type="range" id="watermarkAngle" min="-45" max="45" value="-30">
+            <span id="angleValue">-30°</span>
+        </div>
+        
+        <div id="preview">
+            <img id="previewImage" src="" alt="Preview">
+        </div>
+        
+        <div class="controls">
+            <button id="generateBtn">Buat Watermark</button>
+            <button id="downloadBtn" style="display: none;">Unduh Gambar</button>
+        </div>
+        
+        <div id="result">
+            <img id="resultImage" style="display: none;">
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const ktpInput = document.getElementById('ktpInput');
+            const watermarkText = document.getElementById('watermarkText');
+            const watermarkColor = document.getElementById('watermarkColor');
+            const watermarkOpacity = document.getElementById('watermarkOpacity');
+            const watermarkSize = document.getElementById('watermarkSize');
+            const watermarkAngle = document.getElementById('watermarkAngle');
+            const previewImage = document.getElementById('previewImage');
+            const preview = document.getElementById('preview');
+            const generateBtn = document.getElementById('generateBtn');
+            const downloadBtn = document.getElementById('downloadBtn');
+            const resultImage = document.getElementById('resultImage');
+            const imageError = document.getElementById('imageError');
+            const opacityValue = document.getElementById('opacityValue');
+            const sizeValue = document.getElementById('sizeValue');
+            const angleValue = document.getElementById('angleValue');
+            
+            let originalImage = null;
+            
+            // Update values display
+            watermarkOpacity.addEventListener('input', function() {
+                opacityValue.textContent = this.value + '%';
+            });
+            
+            watermarkSize.addEventListener('input', function() {
+                sizeValue.textContent = this.value + 'px';
+            });
+            
+            watermarkAngle.addEventListener('input', function() {
+                angleValue.textContent = this.value + '°';
+            });
+            
+            // Handle image upload
+            ktpInput.addEventListener('change', function(e) {
+                imageError.textContent = '';
+                const file = e.target.files[0];
+                
+                if (!file) return;
+                
+                if (!file.type.match('image.*')) {
+                    imageError.textContent = 'Silakan pilih file gambar.';
+                    return;
+                }
+                
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    // Load the image to check dimensions
+                    const img = new Image();
+                    img.onload = function() {
+                        originalImage = img;
+                        previewImage.src = event.target.result;
+                        preview.style.display = 'block';
+                    };
+                    img.src = event.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+            
+            // Generate watermarked image
+            generateBtn.addEventListener('click', function() {
+                if (!originalImage) {
+                    imageError.textContent = 'Silakan pilih gambar KTP terlebih dahulu.';
+                    return;
+                }
+                
+                if (!watermarkText.value.trim()) {
+                    watermarkText.value = 'HANYA UNTUK PENDAFTARAN';
+                }
+                
+                // Create canvas for watermark
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                
+                // Set canvas dimensions based on the uploaded image
+                canvas.width = originalImage.width;
+                canvas.height = originalImage.height;
+                
+                // Draw original image
+                ctx.drawImage(originalImage, 0, 0, canvas.width, canvas.height);
+                
+                // Set watermark properties
+                const text = watermarkText.value;
+                const color = watermarkColor.value;
+                const opacity = watermarkOpacity.value / 100;
+                const fontSize = watermarkSize.value;
+                const angle = watermarkAngle.value * Math.PI / 180;
+                
+                // Apply watermark
+                ctx.globalAlpha = opacity;
+                ctx.fillStyle = color;
+                ctx.font = `${fontSize}px Arial`;
+                
+                // Save context state
+                ctx.save();
+                
+                // Position the watermark in the center
+                ctx.translate(canvas.width / 2, canvas.height / 2);
+                ctx.rotate(angle);
+                
+                // Calculate how many times to repeat the watermark
+                const textWidth = ctx.measureText(text).width;
+                const repeats = Math.ceil(Math.max(canvas.width, canvas.height) * 1.5 / (textWidth + 50));
+                
+                // Draw repeated watermark text
+                for (let i = -repeats; i <= repeats; i++) {
+                    for (let j = -repeats; j <= repeats; j++) {
+                        ctx.fillText(text, i * (textWidth + 50), j * fontSize * 1.5);
+                    }
+                }
+                
+                // Restore context state
+                ctx.restore();
+                
+                // Display the result
+                resultImage.src = canvas.toDataURL('image/jpeg');
+                resultImage.style.display = 'block';
+                downloadBtn.style.display = 'inline-block';
+                
+                // Enable download button
+                downloadBtn.onclick = function() {
+                    const link = document.createElement('a');
+                    link.download = 'ktp_dengan_watermark.jpg';
+                    link.href = canvas.toDataURL('image/jpeg');
+                    link.click();
+                };
+            });
+        });
+    </script>
+</body>
+</html>
